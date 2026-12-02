@@ -453,6 +453,50 @@ class CinematicAuthoringService
         return $scene;
     }
 
+    /**
+     * تبديل صورة مقارنة (يمين/يسار) لمشهد تفاعل من نوع compare. سياسة replaceMedia نفسها: مسموح على المسودة والمنشورة
+     * (مرجع وسيط لا منطق — لا يدخل logic_hash ولا يمس تقدّم اللاعبين)، ومرفوض على المستبدلة/المسحوبة. null = إزالة الربط.
+     * لا يُفرض دمج الصورتين يدويًا في ملف واحد: كل جانب ملف مستقل من المكتبة.
+     */
+    public function setCompareImage(CinematicScene $scene, string $side, ?CinematicMediaAsset $asset): CinematicScene
+    {
+        $revision = $this->revisionOf($scene->revision_id);
+
+        if (! in_array($revision->status, [...CinematicRevision::EDITABLE, CinematicRevision::STATUS_PUBLISHED], true)) {
+            throw CinematicException::make('revision_locked', 'لا يمكن تبديل الوسائط في نسخة مستبدلة أو مسحوبة.', 409);
+        }
+
+        if (! in_array($side, ['right', 'left'], true)) {
+            throw CinematicException::make('side_invalid', 'جانب المقارنة يجب أن يكون right أو left.');
+        }
+
+        if ((string) ($scene->config['interaction']['kind'] ?? '') !== 'compare') {
+            throw CinematicException::make('scene_type', 'صورا المقارنة تُربط بمشاهد تفاعل «مقارنة» فقط.');
+        }
+
+        if ($asset !== null && ($asset->role !== CinematicMediaAsset::ROLE_POSTER || ! $asset->isReady())) {
+            throw CinematicException::make('media_not_ready', 'الملف المختار غير جاهز أو ليس صورة (ملصق).');
+        }
+
+        DB::transaction(function () use ($scene, $side, $asset) {
+            $slot = \App\Models\Cinematic\CinematicSceneCompareSlot::query()->where('scene_id', $scene->id)->where('side', $side)->first();
+
+            if ($asset === null) {
+                $slot?->delete();
+            } elseif ($slot === null) {
+                $slot = new \App\Models\Cinematic\CinematicSceneCompareSlot;
+                $slot->forceFill(['scene_id' => $scene->id, 'side' => $side, 'asset_id' => $asset->id])->save();
+            } else {
+                $slot->forceFill(['asset_id' => $asset->id])->save();
+            }
+        });
+
+        $scene->unsetRelations();
+        $this->reopen($revision);
+
+        return $scene;
+    }
+
     // ───────────────────────── داخلي ─────────────────────────
 
     public function assertEditable(CinematicRevision $revision): void
@@ -541,6 +585,12 @@ class CinematicAuthoringService
                 'subtitle_asset_id' => $scene->subtitle_asset_id,
                 'audio_asset_id' => $scene->audio_asset_id,
             ])->save();
+
+            // PLM-6: خانتا صورتي المقارنة تُنسخان مع البنية (مراجع وسائط، لا تغيّر logic_hash فلا يتأثر حمل التقدّم).
+            foreach (\App\Models\Cinematic\CinematicSceneCompareSlot::query()->where('scene_id', $scene->id)->get() as $slot) {
+                $slotCopy = new \App\Models\Cinematic\CinematicSceneCompareSlot;
+                $slotCopy->forceFill(['scene_id' => $copy->id, 'side' => $slot->side, 'asset_id' => $slot->asset_id])->save();
+            }
 
             $solution = CinematicSceneSolution::query()->where('scene_id', $scene->id)->first();
 

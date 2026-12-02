@@ -47,6 +47,9 @@
             @foreach ($d['roles'] as $key => $label)
                 <a href="{{ \App\Filament\Pages\CinematicMediaLibraryPage::getUrl(array_merge(['role' => $key], $ctx['query'] ?? [])) }}" class="cin-btn {{ $role === $key ? 'cin-btn-primary' : '' }}" @if ($role === $key) aria-current="page" @endif>{{ $label }}</a>
             @endforeach
+            @if ($d['canUpload'])
+                <a href="{{ \App\Filament\Pages\CinematicMediaMatchPage::getUrl() }}" class="cin-btn" style="margin-inline-start:auto" data-cin-guard data-media-match-open>مطابقة وربط وسائط القصة</a>
+            @endif
         </nav>
 
         <p class="cin-help">

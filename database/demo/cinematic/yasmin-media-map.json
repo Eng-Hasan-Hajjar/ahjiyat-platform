@@ -1,0 +1,234 @@
+{
+  "story_slug": "unwritten-page",
+  "purpose": "Exact original_name matching in cinematic_media_assets. No direct Drive stream or disk re-registration.",
+  "bindings": [
+    {
+      "stage": 1,
+      "scene": "letter_video",
+      "role": "video",
+      "filename": "PLM_S01_V01_message.mp4"
+    },
+    {
+      "stage": 1,
+      "scene": "arrival_video",
+      "role": "video",
+      "filename": "PLM_S01_V02_arrival.mp4"
+    },
+    {
+      "stage": 1,
+      "scene": "riddle_2_video",
+      "role": "video",
+      "filename": "PLM_S01_V04_symbol_circle.mp4"
+    },
+    {
+      "stage": 1,
+      "scene": "riddle_3_video",
+      "role": "video",
+      "filename": "PLM_S01_V05_symbol_triangle.mp4"
+    },
+    {
+      "stage": 1,
+      "scene": "riddle_4_video",
+      "role": "video",
+      "filename": "PLM_S01_V06_drawer_hint.mp4"
+    },
+    {
+      "stage": 1,
+      "scene": "riddle_5_video",
+      "role": "video",
+      "filename": "PLM_S01_V07_note.mp4"
+    },
+    {
+      "stage": 1,
+      "scene": "finale_video",
+      "role": "video",
+      "filename": "PLM_S01_V08_finale.mp4"
+    },
+    {
+      "stage": 1,
+      "scene": "arrival_door",
+      "role": "poster",
+      "filename": "PLM_S01_I01_door_bg.png"
+    },
+    {
+      "stage": 1,
+      "scene": "library_explore",
+      "role": "poster",
+      "filename": "PLM_S01_I02_table_bg.png"
+    },
+    {
+      "stage": 1,
+      "scene": "riddle_1_lamp",
+      "role": "poster",
+      "filename": "PLM_S01_I03_page_bg.webp"
+    },
+    {
+      "stage": 1,
+      "scene": "riddle_2_move",
+      "role": "poster",
+      "filename": "PLM_S01_I04_table_state-1.webp"
+    },
+    {
+      "stage": 1,
+      "scene": "riddle_3_order",
+      "role": "poster",
+      "filename": "PLM_S01_I05_page_bg.webp"
+    },
+    {
+      "stage": 1,
+      "scene": "riddle_4_keys",
+      "role": "poster",
+      "filename": "PLM_S01_I06_page_bg.webp"
+    },
+    {
+      "stage": 1,
+      "scene": "riddle_5_link",
+      "role": "poster",
+      "filename": "PLM_S01_I07_map_full.webp"
+    },
+    {
+      "stage": 1,
+      "scene": "riddle_5_drawer",
+      "role": "poster",
+      "filename": "PLM_S01_I07_table_state-1.webp"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_photo_intro_video",
+      "role": "video",
+      "filename": "PLM_S02_V01_photo.mp4"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_time_result_video",
+      "role": "video",
+      "filename": "PLM_S02_V03_clock_result.mp4"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_cabinet_open_video",
+      "role": "video",
+      "filename": "PLM_S02_V08_safe_result.mp4"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_projector_video",
+      "role": "video",
+      "filename": "PLM_S02_V09_original.mp4"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_finale_video",
+      "role": "video",
+      "filename": "PLM_S02_V11_finale.mp4"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_photo_inspect",
+      "role": "poster",
+      "filename": "PLM_S02_I01_photo_front.webp"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_clock_notice",
+      "role": "poster",
+      "filename": "PLM_S02_I02_plaque.webp"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_time_difference",
+      "role": "poster",
+      "filename": "PLM_S02_I02_photo_time_zoom.webp"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_glass_compare",
+      "role": "poster",
+      "filename": "PLM_S02_I03_comparison.png"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_glass_old_position",
+      "role": "poster",
+      "filename": "PLM_S02_I03_scene_current.webp"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_glass_trace",
+      "role": "poster",
+      "filename": "PLM_S02_I03_drag_marks.webp"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_register_view",
+      "role": "poster",
+      "filename": "PLM_S02_I04_register.webp"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_original_choice",
+      "role": "poster",
+      "filename": "PLM_S02_I04_register.webp"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_cabinet_locate",
+      "role": "poster",
+      "filename": "PLM_S02_I04_map.webp"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_cabinet_locks",
+      "role": "poster",
+      "filename": "PLM_S02_I05_safe_closed.webp"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_original_inspect",
+      "role": "poster",
+      "filename": "PLM_S02_I06_projection_original.webp"
+    },
+    {
+      "stage": 2,
+      "scene": "stage2_hall_clue_choice",
+      "role": "poster",
+      "filename": "PLM_S02_I06_projection_original.webp"
+    }
+  ],
+  "requires_manual_review": [
+    {
+      "stage": 1,
+      "file": "PLM_S01_V03_library.mp4",
+      "reason": "One combined V03 but template has arrival_enter_video and library_video; do not guess the split or bind twice."
+    },
+    {
+      "stage": 1,
+      "scene": "riddle_1_video",
+      "reason": "No independently verified separate movie; don't substitute other clips."
+    },
+    {
+      "stage": 2,
+      "files": [
+        "PLM_S02_V02_time.mp4",
+        "PLM_S02_V04_projector.mp4",
+        "PLM_S02_V05_chair_result.mp4",
+        "PLM_S02_V06_office.mp4",
+        "PLM_S02_V07_safe.mp4",
+        "PLM_S02_V10_plan_result.mp4"
+      ],
+      "reason": "No matching video scenes in current stage-2 JSON; they require separately approved new scenes/transition rules."
+    },
+    {
+      "stage": 3,
+      "reason": "Stage-3 media package contains MEDIA-HANDOFF.csv, but exact names not extracted or verified here; use its actual mapping."
+    },
+    {
+      "stage": 4,
+      "reason": "No verified stage-4 media files; don't infer filenames."
+    },
+    {
+      "stage": "2-to-3",
+      "reason": "Pending seam from stage 2 to revised stage 3 and file B 214; not auto-resolved."
+    }
+  ]
+}

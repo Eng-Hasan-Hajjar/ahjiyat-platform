@@ -311,8 +311,9 @@ test('PLM3-04: the whole of stage 3 over HTTP - sequence, the knight move (3,4) 
     }
 
     expect($hints[0])->toBe('انظر إلى اختلاف المسافات بين الموضع الحالي والآثار الثلاثة.')->and($hints[1])->toBe('نقلة الحصان الواحدة: مربعان في اتجاه ومربع واحد عموديًا عليه.');
-    $joined = implode("\n", $bodies);
-    expect($joined)->not->toContain('11:45')->and($joined)->not->toContain('1145')->and($joined)->not->toContain('١١٤٥')->and($joined)->not->toContain('"correct":"')->and($joined)->not->toContain('"correct":[');
+    // لا تسريب للحل قبل النجاح. الفحص على المحتوى الدلالي فقط: تُستبعد التواقيع والمعرّفات العشوائية
+    // (أُثبت أن مطابقة «1145» الصدفية داخل توقيع hex لرابط موقَّع كانت سبب فشل CI #48 المتقطع).
+    cin_expect_no_leak($bodies, ['11:45', '1145', '١١٤٥', '"correct":"', '"correct":[']);
     // الخزانة ما زالت مقفلة بعد محاولات خاطئة.
     $post('stage3_cabinet_video', 'start')->assertStatus(403);
 
@@ -376,9 +377,7 @@ test('PLM3-04: the whole of stage 3 over HTTP - sequence, the knight move (3,4) 
 
     // لا اقتصاد، ولا حل أو سر في أي استجابة، ولا اسم باب.
     expect(cin_economy_snapshot())->toBe($economy);
-    $joined = implode("\n", $bodies);
-    expect($joined)->not->toContain('"accepted"')->and($joined)->not->toContain('"codes"')->and($joined)->not->toContain('lock_hints')->and($joined)->not->toContain('"solution"')->and($joined)->not->toContain('requires_scenes')
-        ->and($joined)->not->toContain('door_left')->and($joined)->not->toContain('door_middle')->and($joined)->not->toContain('door_right')->and($joined)->not->toContain('plate_b_correct');
+    cin_expect_no_leak($bodies, ['"accepted"', '"codes"', 'lock_hints', '"solution"', 'requires_scenes', 'door_left', 'door_middle', 'door_right', 'plate_b_correct']);
 
     // اكتملت 37 + 15 مشهدًا، وكل مشاهد الثالثة مكتملة.
     $p = CinematicProgress::query()->where('user_id', $user->id)->firstOrFail();

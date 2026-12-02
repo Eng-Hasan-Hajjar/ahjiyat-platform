@@ -95,6 +95,13 @@ document.addEventListener('alpine:init', function () {
             get percent() { return this.state && this.state.progress ? this.state.progress.percent : 0; },
             get ix() { return this.scene && this.scene.interaction ? this.scene.interaction : null; },
             get kind() { return this.ix ? this.ix.kind : ''; },
+            /* PLM-6: زوج صور المقارنة (يمين/يسار) — يُعرض عند توفر صورة واحدة صالحة على الأقل، ويتغلّب على صورة المشهد المفردة. */
+            get comparePair() {
+                if (this.kind !== 'compare' || !this.ix || !this.ix.compare_images) { return null; }
+                var imgs = this.ix.compare_images;
+                if (!((imgs.right && imgs.right.url) || (imgs.left && imgs.left.url))) { return null; }
+                return imgs;
+            },
             get itemCount() { return this.ix && this.ix.items ? this.ix.items.length : 0; },
             get doneNow() { return this.result && this.result.correct; },
             get previewIds() { return this.state ? this.state.scenes.map(function (s) { return s.id; }) : []; },
@@ -591,8 +598,20 @@ document.addEventListener('alpine:init', function () {
                     <template x-if="scene.type === 'narrative' && scene.image"><div class="imm-art" data-imm-art-layer><img :src="scene.image" alt="" draggable="false" loading="lazy"></div></template>
                     <template x-if="scene.type === 'puzzle' && scene.puzzle && scene.puzzle.image_url"><div class="imm-art" data-imm-art-layer><img :src="scene.puzzle.image_url" alt="" draggable="false" loading="lazy"></div></template>
 
-                    <!-- CIN-1-FIX: صورة المشهد للأنواع التي لا تعرض صورتها داخل كتلتها (ترتيب / سحب وإفلات / اختيار / مقارنة). مرجع بصري فقط: لا تتدخل في الإرسال، وتُخفى إن تعذّر تحميلها فلا تظهر صورة مكسورة. hotspot/container/flashlight تعرض صورتها في كتلها (لا تكرار). في الوضع الغامر تملأ المسرح بلا قصّ (أنماط imm-art تتغلّب على aspect-video/object-cover المثبَّتة بعقد الاختبارات). -->
-                    <template x-if="scene.image && ['sequence', 'drag_drop', 'choose_item', 'compare'].indexOf(kind) !== -1">
+                    <!-- PLM-6: صورتا المقارنة جنبًا إلى جنب بتسمية واضحة لكل منهما (يمين/يسار بحسب اتجاه الواجهة)؛ بلا دمج يدوي في ملف واحد. -->
+                    <template x-if="comparePair">
+                        <div class="grid grid-cols-2 gap-2 select-none" data-cinematic-compare-pair>
+                            <template x-for="side in ['right', 'left']" :key="side">
+                                <figure x-show="comparePair[side] && comparePair[side].url" class="imm-art relative aspect-video rounded-2xl overflow-hidden border border-white/10 bg-slate-900" style="margin:0">
+                                    <img :src="comparePair[side] && comparePair[side].url ? comparePair[side].url : ''" :alt="comparePair[side] && comparePair[side].label ? comparePair[side].label : ''" draggable="false" class="absolute inset-0 w-full h-full object-cover pointer-events-none" loading="lazy">
+                                    <figcaption class="absolute bottom-1 start-1 rounded bg-black/60 px-2 py-0.5 text-xs text-slate-100" x-text="comparePair[side] ? comparePair[side].label : ''"></figcaption>
+                                </figure>
+                            </template>
+                        </div>
+                    </template>
+
+                    <!-- CIN-1-FIX: صورة المشهد للأنواع التي لا تعرض صورتها داخل كتلتها (ترتيب / سحب وإفلات / اختيار / مقارنة). مرجع بصري فقط: لا تتدخل في الإرسال، وتُخفى إن تعذّر تحميلها فلا تظهر صورة مكسورة. hotspot/container/flashlight تعرض صورتها في كتلها (لا تكرار). في الوضع الغامر تملأ المسرح بلا قصّ (أنماط imm-art تتغلّب على aspect-video/object-cover المثبَّتة بعقد الاختبارات). للمقارنة المزدوجة يتغلّب زوج الصور عليها. -->
+                    <template x-if="scene.image && ['sequence', 'drag_drop', 'choose_item', 'compare'].indexOf(kind) !== -1 && !comparePair">
                         <div class="imm-art relative aspect-video rounded-2xl overflow-hidden border border-white/10 bg-slate-900 select-none" data-cinematic-scene-image x-data="{ broken: false }" x-show="!broken">
                             <img :src="scene.image" alt="" draggable="false" class="absolute inset-0 w-full h-full object-cover pointer-events-none" loading="lazy" x-on:error="broken = true">
                         </div>

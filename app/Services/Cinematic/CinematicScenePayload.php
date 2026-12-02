@@ -73,6 +73,21 @@ class CinematicScenePayload
                 $public = (array) ($config['interaction'] ?? []);
                 $kind = (string) ($public['kind'] ?? '');
                 $payload['interaction'] = in_array($kind, InteractionEngine::KINDS, true) ? $this->engine->publicView($kind, $public) : null;
+
+                // صورتا المقارنة: تُحوَّل مراجعهما إلى روابط موقَّعة هنا فقط (الإعداد العام يحمل التسميات فقط).
+                // ملف غير جاهز/مفقود يظهر url=null فيبقى النص البديل، ولا يُكشف مسار تخزين أبدًا.
+                if ($kind === 'compare' && is_array($payload['interaction']) && isset($payload['interaction']['compare_images'])) {
+                    foreach (['right', 'left'] as $side) {
+                        if (! isset($payload['interaction']['compare_images'][$side])) {
+                            continue;
+                        }
+
+                        $asset = $side === 'right' ? $scene->compareRight : $scene->compareLeft;
+                        $payload['interaction']['compare_images'][$side]['url'] = $asset !== null && $asset->isReady() && $this->media->absolutePath($asset) !== null
+                            ? $this->links->url($asset, CinematicMediaLinks::SCOPE_SCENE, $scene->public_id, $user, $preview)
+                            : null;
+                    }
+                }
         }
 
         return $payload;

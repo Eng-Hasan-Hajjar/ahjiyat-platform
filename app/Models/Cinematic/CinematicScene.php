@@ -5,6 +5,7 @@ namespace App\Models\Cinematic;
 use App\Models\Puzzle;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Str;
 
@@ -109,5 +110,28 @@ class CinematicScene extends Model
     public function audio(): BelongsTo
     {
         return $this->belongsTo(CinematicMediaAsset::class, 'audio_asset_id');
+    }
+
+    /** خانتا صورتي المقارنة (تفاعل compare المزدوج) من جدولهما المستقل. */
+    public function compareSlots(): HasMany
+    {
+        return $this->hasMany(CinematicSceneCompareSlot::class, 'scene_id');
+    }
+
+    /** صورة المقارنة اليمنى (وصول مريح): مرجع وسيط لا منطق — لا يدخل logic_hash. */
+    public function getCompareRightAttribute(): ?CinematicMediaAsset
+    {
+        return $this->compareSlotAsset(CinematicSceneCompareSlot::SIDE_RIGHT);
+    }
+
+    /** صورة المقارنة اليسرى (وصول مريح): مرجع وسيط لا منطق — لا يدخل logic_hash. */
+    public function getCompareLeftAttribute(): ?CinematicMediaAsset
+    {
+        return $this->compareSlotAsset(CinematicSceneCompareSlot::SIDE_LEFT);
+    }
+
+    protected function compareSlotAsset(string $side): ?CinematicMediaAsset
+    {
+        return $this->compareSlots->firstWhere('side', $side)?->asset;
     }
 }

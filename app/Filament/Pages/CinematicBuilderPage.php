@@ -353,7 +353,12 @@ class CinematicBuilderPage extends Page
     {
         $scene->unsetRelations();
 
-        return ['video' => (string) $scene->video?->public_id, 'poster' => (string) $scene->poster?->public_id, 'subtitle' => (string) $scene->subtitle?->public_id, 'audio' => (string) $scene->audio?->public_id];
+        return [
+            'video' => (string) $scene->video?->public_id, 'poster' => (string) $scene->poster?->public_id,
+            'subtitle' => (string) $scene->subtitle?->public_id, 'audio' => (string) $scene->audio?->public_id,
+            // PLM-6: صورتا المقارنة (تظهر خانتهما في النموذج لمشاهد compare فقط).
+            'compare_right' => (string) $scene->compareRight?->public_id, 'compare_left' => (string) $scene->compareLeft?->public_id,
+        ];
     }
 
     public function closeScene(): void
@@ -452,6 +457,21 @@ class CinematicBuilderPage extends Page
                 $authoring->replaceMedia($scene, $role, $picked === '' ? null : CinematicMediaAsset::query()->where('public_id', $picked)->firstOrFail());
                 $changed[] = $role;
             }
+
+            // PLM-6: صورتا المقارنة لمشاهد compare (مرجعا وسائط لا منطق؛ تسمياتهما النصية تُحفظ مع نموذج التفاعل).
+            if ((string) ($scene->config['interaction']['kind'] ?? '') === 'compare') {
+                foreach (['compare_right' => ['right', 'compareRight'], 'compare_left' => ['left', 'compareLeft']] as $field => [$side, $relation]) {
+                    $picked = (string) ($this->sf['media'][$field] ?? '');
+                    $current = (string) ($scene->{$relation}?->public_id);
+
+                    if ($picked === $current) {
+                        continue;
+                    }
+
+                    $authoring->setCompareImage($scene, $side, $picked === '' ? null : CinematicMediaAsset::query()->where('public_id', $picked)->firstOrFail());
+                    $changed[] = $field;
+                }
+            }
         });
 
         if (! $ok) {
@@ -503,10 +523,10 @@ class CinematicBuilderPage extends Page
     public function searchMedia(string $term = '', int $offset = 0, string $current = '', array $context = []): array
     {
         $kind = (string) ($context['kind'] ?? '');
-        abort_unless(in_array($kind, ['video', 'poster', 'subtitle', 'audio', 'cover'], true), 422);
+        abort_unless(in_array($kind, ['video', 'poster', 'subtitle', 'audio', 'cover', 'compare_right', 'compare_left'], true), 422);
         abort_unless($this->canPick($kind), 403);
 
-        $role = $kind === 'cover' ? CinematicMediaAsset::ROLE_POSTER : $kind;
+        $role = in_array($kind, ['cover', 'compare_right', 'compare_left'], true) ? CinematicMediaAsset::ROLE_POSTER : $kind;
         $pinned = $current === '' ? null : $this->pickedAsset($kind, $current);
 
         return app(CinematicMediaPicker::class)->search($role, $term, $offset, $pinned);
@@ -546,6 +566,12 @@ class CinematicBuilderPage extends Page
 
         $scene = CinematicScene::query()->where('public_id', $this->editingScene)->where('revision_id', $this->revision()->id)->first();
 
+        if (in_array($kind, ['compare_right', 'compare_left'], true)) {
+            $side = $kind === 'compare_right' ? \App\Models\Cinematic\CinematicSceneCompareSlot::SIDE_RIGHT : \App\Models\Cinematic\CinematicSceneCompareSlot::SIDE_LEFT;
+
+            return \App\Models\Cinematic\CinematicSceneCompareSlot::query()->where('scene_id', $scene?->id ?? 0)->where('side', $side)->value('asset_id');
+        }
+
         return $scene?->{$kind.'_asset_id'};
     }
 
@@ -559,7 +585,7 @@ class CinematicBuilderPage extends Page
             return null;
         }
 
-        $role = $kind === 'cover' ? CinematicMediaAsset::ROLE_POSTER : $kind;
+        $role = in_array($kind, ['cover', 'compare_right', 'compare_left'], true) ? CinematicMediaAsset::ROLE_POSTER : $kind;
         $asset = CinematicMediaAsset::query()->where('public_id', $publicId)->where('role', $role)->first();
 
         if ($asset === null) {
@@ -628,7 +654,7 @@ class CinematicBuilderPage extends Page
         $story = $this->story();
         $revision = $this->revision();
         $tree = CinematicStage::query()->where('revision_id', $revision->id)->orderBy('position')
-            ->with(['chapters' => fn ($q) => $q->orderBy('position'), 'chapters.scenes' => fn ($q) => $q->orderBy('position')->with(['video', 'poster', 'subtitle', 'audio'])])->get();
+            ->with(['chapters' => fn ($q) => $q->orderBy('position'), 'chapters.scenes' => fn ($q) => $q->orderBy('position')->with(['video', 'poster', 'subtitle', 'audio', 'compareSlots'])])->get();
         $report = app(CinematicReadinessChecker::class)->check($revision);
         $mediaPicker = app(CinematicMediaPicker::class);
 
@@ -649,6 +675,12 @@ class CinematicBuilderPage extends Page
                         }
                     }
 
+                    foreach ($scene->compareSlots as $slot) {
+                        if ($slot->asset_id !== null) {
+                            $usage[$slot->asset_id][] = ['id' => $scene->public_id, 'title' => $scene->title.' (مقارنة)', 'key' => $scene->stable_key];
+                        }
+                    }
+
                     if ($scene->type === CinematicScene::TYPE_VIDEO) {
                         $counts['video']++;
                         $scene->video !== null && $scene->video->isReady() ? $counts['video_ready']++ : $counts['video_missing']++;
@@ -664,11 +696,11 @@ class CinematicBuilderPage extends Page
         $current = $position === false ? null : $flat[$position];
         $editing = null;
         $picked = ['video' => null, 'poster' => null, 'subtitle' => null, 'audio' => null];
-        $sceneModel = $this->editingScene ? CinematicScene::query()->where('public_id', $this->editingScene)->where('revision_id', $revision->id)->with(['video', 'poster', 'subtitle', 'audio'])->first() : null;
+        $sceneModel = $this->editingScene ? CinematicScene::query()->where('public_id', $this->editingScene)->where('revision_id', $revision->id)->with(['video', 'poster', 'subtitle', 'audio', 'compareSlots.asset'])->first() : null;
 
         if ($sceneModel !== null) {
             // الملفات المختارة (وصف مختصر لكل حقل): تُحمَّل هي فقط لا المكتبة؛ والبحث عن غيرها على الخادم عند الطلب (searchMedia).
-            foreach (['video', 'poster', 'subtitle', 'audio'] as $role) {
+            foreach (['video', 'poster', 'subtitle', 'audio', 'compare_right', 'compare_left'] as $role) {
                 $model = $this->pickedAsset($role, (string) ($this->sf['media'][$role] ?? ''));
                 $picked[$role] = ['model' => $model, 'desc' => $model ? $mediaPicker->describeOne($model, true) : null];
             }

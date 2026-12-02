@@ -139,6 +139,22 @@ final class SceneFormCodec
                 break;
             case 'compare':
                 $public['options'] = $items;
+
+                // PLM-6: تسميات صورتي المقارنة (يمين/يسار). الملفات نفسها تُربط من قسم الوسائط (compare_right/left) لا من هنا.
+                $images = [];
+
+                foreach (['right' => 'compare_right_label', 'left' => 'compare_left_label'] as $side => $field) {
+                    $label = trim((string) ($form[$field] ?? ''));
+
+                    if ($label !== '') {
+                        $images[$side] = ['label' => mb_substr($label, 0, 60)];
+                    }
+                }
+
+                if ($images !== []) {
+                    $public['compare_images'] = $images;
+                }
+
                 $solution['correct'] = trim((string) ($form['correct'] ?? ''));
                 break;
             case 'reveal_code':
@@ -182,6 +198,8 @@ final class SceneFormCodec
             'areas' => '', 'items' => '', 'targets' => '', 'correct' => '', 'order' => '', 'map' => '', 'code' => '', 'requires' => '', 'hidden' => '', 'required' => '', 'light_radius' => '15',
             'input' => 'text', 'placeholder' => '', 'unit_label' => '', 'facts' => '', 'accepted' => '', 'units' => '', 'notes' => '', 'inspect_required' => '', 'back_label' => '', 'back_text' => '', 'locks' => '', 'codes' => '', 'lock_hints' => '', 'reveal' => '', 'hints' => '',
             'board_rows' => '8', 'board_cols' => '8', 'piece' => '', 'board_targets' => '', 'sources' => '', 'source_correct' => '',
+            'compare_right_label' => (string) ($public['compare_images']['right']['label'] ?? ''),
+            'compare_left_label' => (string) ($public['compare_images']['left']['label'] ?? ''),
         ];
 
         $form['areas'] = implode("\n", array_map(fn ($a) => implode('|', [$a['id'], $a['label'], $a['x'], $a['y'], $a['w'], $a['h']]), (array) ($public['areas'] ?? [])));

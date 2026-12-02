@@ -351,9 +351,7 @@ test('PLM4-04: the whole of stage 4 over HTTP - 3 to 4 sequencing, a door name a
 
     // لا اقتصاد، ولا حل أو مصدر صحيح في أي استجابة قبل أوانه، ولا تغيير في قفل مادي.
     expect(cin_economy_snapshot())->toBe($economy);
-    $joined = implode("\n", $bodies);
-    expect($joined)->not->toContain('"accepted"')->and($joined)->not->toContain('"codes"')->and($joined)->not->toContain('lock_hints')->and($joined)->not->toContain('"solution"')->and($joined)->not->toContain('requires_scenes')
-        ->and($joined)->not->toContain('"conclusion"')->and($joined)->not->toContain('"map"')->and($joined)->not->toContain('"correct":"')->and($joined)->not->toContain('"correct":[');
+    cin_expect_no_leak($bodies, ['"accepted"', '"codes"', 'lock_hints', '"solution"', 'requires_scenes', '"conclusion"', '"map"', '"correct":"', '"correct":[']);
 
     // اكتملت المراحل 1–4 كلها: 37 + 15 + 15.
     $p = CinematicProgress::query()->where('user_id', $user->id)->firstOrFail();

@@ -131,7 +131,8 @@ test('IMG-03: the template contract - exactly the four affected kinds, one 16:9 
     $block = cin_img_block($blade, 'data-cinematic-scene-image');
 
     // قائمة الأنواع بالضبط، ولا يظهر فيها النوع الذي يعرض صورته داخل كتلته.
-    preg_match('/x-if="scene\.image && \[([^\]]*)\]\.indexOf\(kind\) !== -1"/', $block, $m);
+    // PLM-6: يُسمح بشرط إضافي «&& !comparePair» يمنع ازدواج الصورة عند توفر زوج مقارنة.
+    preg_match('/x-if="scene\.image && \[([^\]]*)\]\.indexOf\(kind\) !== -1( && !comparePair)?"/', $block, $m);
     $kinds = array_map(fn ($k) => trim($k, " '"), explode(',', $m[1] ?? ''));
     sort($kinds);
     $expected = CIN_IMG_FOUR;
@@ -153,6 +154,17 @@ test('IMG-03: the template contract - exactly the four affected kinds, one 16:9 
     expect(substr_count($blade, 'data-cinematic-scene-image'))->toBe(1);
     expect(strpos($blade, 'data-cinematic-scene-image'))->toBeLessThan(strpos($blade, "x-if=\"kind === 'sequence'\""))
         ->and(strpos($blade, 'data-cinematic-scene-image'))->toBeGreaterThan(strpos($blade, 'data-cinematic-interaction'));
+
+    // PLM-6: زوج المقارنة (يمين/يسار) كتلة واحدة بصرية خالصة أيضًا - بلا أزرار ولا إرسال ولا كلمات حل،
+    // وتسبق الإطار المفرد حتى يفوز الشرط الأخص، وتحمل تسمية نصية لكل صورة.
+    $pair = cin_img_block($blade, 'data-cinematic-compare-pair');
+    expect(substr_count($blade, 'data-cinematic-compare-pair'))->toBe(1);
+    expect($pair)->toContain('x-if="comparePair"')->toContain("['right', 'left']")->toContain('aspect-video')->toContain('object-cover')
+        ->toContain('pointer-events-none')->toContain('loading="lazy"')->toContain('<figcaption');
+    expect($pair)->not->toContain('<button')->not->toContain('x-on:click')->not->toContain('@click')->not->toContain('submit(')
+        ->not->toContain('x-on:keydown')->not->toContain('tabindex')->not->toContain('<input');
+    expect(preg_match('/\b(order|placements|correct|solution|code|targets)\b/', $pair))->toBe(0);
+    expect(strpos($blade, 'data-cinematic-compare-pair'))->toBeLessThan(strpos($blade, 'data-cinematic-scene-image'));
 });
 
 test('IMG-03b: the image block sits above the controls of every one of the four kinds and each control block is intact', function () {

@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 
 /**
- * PLM-3/4 - مثبّت عام لإضافات المراحل (cinematic-stage-addon/1) على مسودة القصة الموجودة: المرحلة الثالثة «الساعة المتوقفة» والرابعة «الأبواب الثلاثة».
+ * PLM-3..7 - مثبّت عام لإضافات المراحل (cinematic-stage-addon/1) على مسودة القصة الموجودة: المرحلة الثالثة «الساعة المتوقفة»، الرابعة «الأبواب الثلاثة»،
+ * الخامسة «ساعة الظل»، السادسة «الكتاب الذي يحمل اسمه»، والسابعة «الكشف الأخير». قوالب 5–7 تُضاف ملفاتها إلى database/demo/cinematic وتُقرأ من هنا بلا تغيير آخر.
  * مستقل عن Stage2ContentInstaller (الذي لا يُمسّ) ويتبع العقد نفسه والحدود نفسها:
  *
  *  - المعاينة (plan) هي الافتراضي: لا تكتب شيئًا، وتُبلغ بما سيُضاف وبأي تعارض، وبمفاتيح «الربط المعلّق» غير المحلولة.
@@ -35,6 +36,9 @@ final class StageAddonInstaller
     private const FILES = [
         3 => 'library-mystery-stage-3.json',
         4 => 'library-mystery-stage-4.json',
+        5 => 'library-mystery-stage-5.json',
+        6 => 'library-mystery-stage-6.json',
+        7 => 'library-mystery-stage-7.json',
     ];
 
     public function __construct(

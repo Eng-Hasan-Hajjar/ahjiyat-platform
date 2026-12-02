@@ -244,6 +244,43 @@ if (! function_exists('cin_seed')) {
         return collect($state['scenes'])->firstWhere('key', $key)['status'] ?? null;
     }
 
+    /*
+    | فحوص «لا تسرّب للحلول» على نصوص الاستجابات:
+    | الاستجابات تحمل روابط وسائط موقَّعة (توقيع hex لـ64 محرفًا وبصمة ربط k=‎ لـ24 محرفًا) ومعرّفات ULID (26 محرف Crockford).
+    | هذه رموز عشوائية غير دلالية وقد تطابق إبرة رقمية قصيرة صدفةً (أُثبت بإعادة الإنتاج: «1145» ظهرت داخل signature=… وأفشلت CI #48
+    | فشلًا متقطعًا). القيمة السرية الحقيقية لا يمكن أن تظهر مشروعةً داخل هذه الرموز، لذا تُستبعد قبل الفحص ويبقى التحقق كاملًا
+    | على كل نص دلالي يصل اللاعب (عناوين، رسائل، كشوف، أدلة، تلميحات، تفريغات).
+    | الفحص يجري لكل استجابة على حدة (بلا دمج النصوص الضخمة): يحدد الاستجابة المسرِّبة بدقة، ولا يحتاج ذاكرة إضافية تذكر،
+    | ويفشل برسالة قصيرة ثابتة بدل تصدير PHPUnit لنص ضخم كان يتجاوز memory_limit فيتوقف العدّاء بخطأ قاتل.
+    */
+
+    /** يُرجع نص استجابة واحدة بعد استبعاد الرموز التشفيرية العشوائية (تواقيع وبصمات ومعرّفات). */
+    function cin_semantic_body(string $body): string
+    {
+        $body = (string) preg_replace('/signature=[0-9a-f]{64}/', 'signature=', $body);
+        $body = (string) preg_replace('/([?&]k=)[0-9a-f]{24}/', '$1', $body);
+
+        return (string) preg_replace('/\b[0-9A-HJKMNP-TV-Z]{26}\b/', ' ', $body);
+    }
+
+    /**
+     * تأكيد «لا تسرّب» على المحتوى الدلالي لكل استجابة. التسريب الفعلي يقع دائمًا داخل استجابة واحدة،
+     | لذا الفحص لكل استجابة على حدة لا يُضعف الشرط — بل يحدد موضعه.
+     *
+     * @param  list<string>  $bodies
+     * @param  list<string>  $needles
+     */
+    function cin_expect_no_leak(array $bodies, array $needles): void
+    {
+        foreach ($bodies as $i => $body) {
+            $semantic = cin_semantic_body($body);
+
+            foreach ($needles as $needle) {
+                expect(mb_strpos($semantic, $needle))->toBeFalse("تسرّب محتوى محمي في الاستجابة رقم {$i}: {$needle}");
+            }
+        }
+    }
+
     /** تعريفات صالحة لكل أنواع التفاعل الثمانية: [عام، حل]. @return array<string, array{0: array<string, mixed>, 1: array<string, mixed>}> */
     function cin_defs(): array
     {

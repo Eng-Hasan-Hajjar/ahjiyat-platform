@@ -96,6 +96,23 @@ final class InteractionEngine
                 if (! is_string($solution['correct'] ?? null) || ! in_array($solution['correct'], $ids, true)) {
                     $errors[] = 'حدّد الخيار الصحيح من الخيارات المعرّفة.';
                 }
+
+                // صورتا المقارنة اختياريتان (الوضع المفرد بصورة المشهد يبقى مدعومًا)، لكن إن ذُكر جانب فتسميته إلزامية ونصها حتى 60 حرفًا.
+                if ($kind === 'compare' && isset($public['compare_images'])) {
+                    $images = $public['compare_images'];
+
+                    if (! is_array($images) || array_diff(array_keys($images), ['right', 'left']) !== []) {
+                        $errors[] = 'صورتا المقارنة: جانبا right وleft فقط.';
+                    } else {
+                        foreach ($images as $side => $sideDef) {
+                            $label = is_array($sideDef) ? trim((string) ($sideDef['label'] ?? '')) : '';
+
+                            if ($label === '' || mb_strlen($label) > 60) {
+                                $errors[] = "تسمية صورة المقارنة ({$side}) مطلوبة (حتى 60 حرفًا).";
+                            }
+                        }
+                    }
+                }
                 break;
 
             case 'reveal_code':
@@ -285,6 +302,23 @@ final class InteractionEngine
 
         if ($kind === 'compare') {
             $out['options'] = array_map(fn (array $i) => ['id' => $i['id'], 'label' => $this->text($i['label'] ?? ''), 'symbol' => $this->text($i['symbol'] ?? '')], $this->listOf($public, 'options'));
+
+            // صورتا المقارنة (يمين/يسار): هنا تُمرَّر التسميات فقط؛ ملفا الصورتين مرجعان على المشهد (compare_right/left_asset_id)
+            // وتُحوَّلان إلى روابط موقَّعة في CinematicScenePayload. لا معرّف داخلي ولا مسار تخزين في الإعداد العام.
+            $images = [];
+
+            foreach (['right', 'left'] as $side) {
+                $sideDef = $public['compare_images'][$side] ?? null;
+                $label = is_array($sideDef) ? $this->text($sideDef['label'] ?? '') : '';
+
+                if ($label !== '') {
+                    $images[$side] = ['label' => $label];
+                }
+            }
+
+            if ($images !== []) {
+                $out['compare_images'] = $images;
+            }
         }
 
         if ($kind === 'flashlight') {

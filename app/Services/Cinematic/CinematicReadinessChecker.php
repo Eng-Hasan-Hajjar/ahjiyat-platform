@@ -101,6 +101,56 @@ class CinematicReadinessChecker
             $this->checkContent($scene, $solutions->get($scene->id), $clues, $add);
         }
 
+        // PLM-6: فحوص بنيوية على الترتيب الخطي الكامل (بعد اكتمال seenKeys):
+        //  - انتقال في غير آخر مرحلته (التفاف خاطئ) أو انتقال أخير يَعِد بمرحلة تالية غير موجودة.
+        //  - مشهد يشترط مشهدًا اختياريًا (ثغرة قابلية إكمال: الاختياري قد لا يُنجَز).
+        //  - خطر ظهور نتيجة مبكرًا: قيم حساسة من حلول مشاهد متأخرة ظاهرة في نصوص عامة لمشاهد أسبق.
+        $sceneList = $scenes->values();
+        $byKey = $sceneList->keyBy('stable_key');
+        $lastOfStage = [];
+
+        foreach ($sceneList as $scene) {
+            $lastOfStage[$scene->stage_id] = $scene->stable_key;
+        }
+
+        $lastStageId = $stages->last()?->id;
+
+        foreach ($sceneList as $i => $scene) {
+            $key = $scene->stable_key;
+
+            if ($scene->type === CinematicScene::TYPE_TRANSITION) {
+                if (($lastOfStage[$scene->stage_id] ?? null) !== $key) {
+                    $add('warning', 'transition_misplaced', "شاشة الانتقال «{$scene->title}» ليست آخر مشاهد مرحلتها؛ الانتقال يُنهي المرحلة بصريًا وسرديًا.", $key);
+                } elseif ($scene->stage_id === $lastStageId && trim((string) ($scene->config['next_stage_title'] ?? '')) !== '') {
+                    $add('warning', 'transition_to_nowhere', "انتقال «{$scene->title}» في المرحلة الأخيرة يَعِد بمرحلة تالية غير موجودة في هذه النسخة.", $key);
+                } elseif ($scene->stage_id !== $lastStageId && trim((string) ($scene->config['next_stage_title'] ?? '')) === '') {
+                    $add('warning', 'transition_no_target', "انتقال «{$scene->title}» بلا اسم للمرحلة التالية رغم وجود مراحل بعده.", $key);
+                }
+            }
+
+            if (! $scene->is_optional) {
+                foreach ((array) ($scene->unlock_rule['requires'] ?? []) as $required) {
+                    $target = $byKey->get($required);
+
+                    if ($target !== null && $target->is_optional) {
+                        $add('warning', 'requires_optional', "المشهد الإلزامي «{$scene->title}» يشترط مشهدًا اختياريًا ({$required})؛ من لا ينجز الاختياري يتعذّر عليه الإكمال.", $key);
+                    }
+                }
+            }
+        }
+
+        $this->checkEarlySolutionLeaks($sceneList, $solutions, $add);
+
+        // ثغرات أرقام القرائن: رقم متأخر بلا أرقام سابقة (تنبيه ترتيب سجل الأدلة؛ الأرقام 1–9 تصاعدية دلاليًا).
+        if ($clues !== []) {
+            $numbers = array_keys($clues);
+            $gaps = array_diff(range(min($numbers), max($numbers)), $numbers);
+
+            if ($gaps !== []) {
+                $add('warning', 'evidence_clue_gap', 'أرقام قرائن غير مكتملة التسلسل؛ غائبة: '.implode(', ', $gaps).'.');
+            }
+        }
+
         // CIN-2: كل مرحلة ليست الأخيرة يُفضَّل أن تنتهي بمشهد انتقال (تنبيه لا يمنع النشر).
         if ($stages->count() > 1) {
             foreach ($stages as $stage) {
@@ -175,6 +225,131 @@ class CinematicReadinessChecker
                 $add($kind === 'inspect' ? 'blocker' : 'warning', 'scene_image_missing', "مشهد «{$scene->title}» ({$kind}) بلا صورة مشهد مربوطة.", $key);
             } elseif ($scene->poster->width && $scene->poster->height && $scene->poster->width / $scene->poster->height > 2.4) {
                 $add('warning', 'image_aspect_wide', "صورة مشهد «{$scene->title}» عريضة جدًا (أكثر من 2.4:1)؛ على الجوال العمودي ستظهر صغيرة (يبقى التكبير متاحًا).", $key);
+            }
+        }
+
+        // PLM-6: مشهد المقارنة المزدوج — إن استُعمل وضع الصورتين فيجب اكتمالهما وجاهزيتهما؛ وضع الصورة المفردة (poster) يبقى مدعومًا.
+        if ($kind === 'compare') {
+            $right = $scene->compareRight;
+            $left = $scene->compareLeft;
+
+            if (($right === null) !== ($left === null)) {
+                $add('blocker', 'compare_image_incomplete', "مشهد المقارنة «{$scene->title}» رُبطت إحدى صورتيه فقط؛ وضع الصورتين يتطلب يمينًا ويسارًا معًا (أو اتركاهما واعتمد صورة المشهد المفردة).", $key);
+            }
+
+            foreach (['right' => [$right, 'اليمنى'], 'left' => [$left, 'اليسرى']] as [$asset, $sideLabel]) {
+                if ($asset !== null && ! $asset->isReady()) {
+                    $add('blocker', 'compare_image_retired', "صورة المقارنة {$sideLabel} لمشهد «{$scene->title}» مسحوبة من المكتبة.", $key);
+                }
+            }
+
+            if ($right === null && $left === null && $scene->poster === null) {
+                $add('warning', 'scene_image_missing', "مشهد المقارنة «{$scene->title}» بلا أي صورة (لا زوج مقارنة ولا صورة مشهد).", $key);
+            }
+        }
+    }
+
+    /**
+     * PLM-6 - خطر ظهور نتيجة مبكرًا: قيم حساسة من حلول المشاهد (رموز أقفال، أرقام كشف، إجابات مقبولة) يجب ألّا تظهر
+     * حرفيًا في أي نص عام يصل اللاعب قبل مشهدها (عناوين، سرد، حوارات، تفريغات، تعليمات، أدلة). حل المشهد نفسه وكشفه مستثنيان —
+     * يظهران بعد النجاح فقط. الرموز (codes/code وأرقام 3+ خانات) حاجز مانع؛ أصداء الإجابات النصية تنبيه (قد تكون ذكرًا سرديًا مشروعًا).
+     *
+     * @param  \Illuminate\Support\Collection<int, CinematicScene>  $sceneList
+     * @param  \Illuminate\Support\Collection<int, CinematicSceneSolution>  $solutions
+     */
+    protected function checkEarlySolutionLeaks(\Illuminate\Support\Collection $sceneList, \Illuminate\Support\Collection $solutions, \Closure $add): void
+    {
+        $publicTexts = [];
+
+        foreach ($sceneList as $scene) {
+            $texts = [$scene->title];
+            $this->walkStrings((array) $scene->config, function (string $text) use (&$texts) {
+                $texts[] = $text;
+            });
+            $publicTexts[] = implode("\n", $texts);
+        }
+
+        // مفاتيح حلّية تُعرَض بعد النجاح فقط أو لا تُعرَض كنص عام: لا تُفحص قيمها (ليست تسرّبًا).
+        // ومفاتيح هندسية/عددية بنيوية (إحداثيات وأبعاد وأطوال رقعة): أرقامها ليست «قيم حل» دلالية.
+        $skipKeys = ['reveal', 'hint', 'hints', 'message', 'messages', 'wrong_message', 'success_message', 'locked_message', 'requires_scenes', 'units', 'required', 'required_count',
+            'x', 'y', 'w', 'h', 'row', 'col', 'rows', 'cols', 'length', 'light_radius', 'position'];
+
+        foreach ($sceneList as $i => $scene) {
+            $solution = $solutions->get($scene->id);
+
+            if ($solution === null) {
+                continue;
+            }
+
+            $hard = [];
+            $soft = [];
+            $this->collectSensitiveValues((array) $solution->payload, $skipKeys, $hard, $soft);
+
+            if ($hard === [] && $soft === []) {
+                continue;
+            }
+
+            for ($j = 0; $j < $i; $j++) {
+                $earlier = $sceneList->get($j);
+
+                foreach (array_keys($hard) as $value) {
+                    if (mb_strpos($publicTexts[$j], $value) !== false) {
+                        $add('blocker', 'early_solution_leak', "قيمة من حل «{$scene->title}» ({$value}) ظاهرة في نصوص مشهد أسبق «{$earlier->title}»؛ قِس الأدلة بحيث تُفضي للحل دون لفظه حرفيًا.", $earlier->stable_key);
+                    }
+                }
+
+                foreach (array_keys($soft) as $value) {
+                    if (mb_strpos($publicTexts[$j], $value) !== false) {
+                        $add('warning', 'early_answer_echo', "إجابة «{$scene->title}» ({$value}) مذكورة حرفيًا في مشهد أسبق «{$earlier->title}»؛ تأكد أنه ذكر سردي لا كشف مبكر.", $earlier->stable_key);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * يجمع القيم الحساسة من حل مشهد: $hard = رموز وأرقام (codes/code وأي رقم 3+ خانات)، $soft = إجابات نصية مقبولة ومعرّفات صحيحة (4+ أحرف).
+     *
+     * @param  list<string>  $skipKeys
+     * @param  array<string, bool>  $hard
+     * @param  array<string, bool>  $soft
+     */
+    protected function collectSensitiveValues(array $payload, array $skipKeys, array &$hard, array &$soft, string $parentKey = ''): void
+    {
+        foreach ($payload as $key => $value) {
+            $key = is_string($key) ? $key : $parentKey;
+
+            if (in_array($key, $skipKeys, true)) {
+                continue;
+            }
+
+            if (is_array($value)) {
+                $this->collectSensitiveValues($value, $skipKeys, $hard, $soft, $key);
+
+                continue;
+            }
+
+            if (! is_string($value) && ! is_numeric($value)) {
+                continue;
+            }
+
+            $text = trim((string) $value);
+
+            if ($text === '') {
+                continue;
+            }
+
+            if (in_array($key, ['codes', 'code'], true) || in_array($parentKey, ['codes'], true)) {
+                if (mb_strlen($text) >= 3 && mb_strlen($text) <= 40) {
+                    $hard[$text] = true;
+                }
+            } elseif (preg_match('/\A\d{3,12}\z/', $text) === 1) {
+                $hard[$text] = true;
+            } elseif (in_array($key, ['accepted', 'correct', 'conclusion'], true) || in_array($parentKey, ['accepted'], true)) {
+                // النصية البشرية فقط: معرّفات آلية (snake_case لاتيني) تظهر في الإعدادات العامة مشروعًا كمعرّفات عناصر.
+                if (mb_strlen($text) >= 4 && mb_strlen($text) <= 60 && preg_match('/[^\x00-\x7F]|\s/u', $text) === 1) {
+                    $soft[$text] = true;
+                }
             }
         }
     }

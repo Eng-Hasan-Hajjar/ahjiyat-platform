@@ -392,6 +392,13 @@
                                         @if (in_array($kind, ['sequence', 'drag_drop', 'choose_item', 'compare', 'inference'], true))
                                             <label class="cin-field">{{ in_array($kind, ['compare', 'inference'], true) ? ($kind === 'inference' ? 'الاستنتاجات المحتملة (2–4)' : 'الخيارات') : 'العناصر' }} — سطر لكل عنصر: <span class="cin-ltr">id|الاسم|الرمز(اختياري)</span><textarea wire:model="sf.ix.items" rows="4" dir="ltr"></textarea></label>
                                         @endif
+                                        @if ($kind === 'compare')
+                                            <div class="cin-block" data-ix-compare-labels>
+                                                <p class="cin-help">وضع الصورتين المتجاورتين: تسمية واضحة لكل صورة (مثل «المكتبة القديمة» / «المكتبة الآن»). ربط الملفين من قسم «وسائط المشهد» أدناه — بلا دمج يدوي في ملف واحد. إن تُركت الخانتان بلا ملفات عُرضت «صورة المشهد» المفردة كما كان.</p>
+                                                <label class="cin-field">تسمية الصورة اليمنى<input type="text" wire:model="sf.ix.compare_right_label" maxlength="60" placeholder="الصورة القديمة"></label>
+                                                <label class="cin-field">تسمية الصورة اليسرى<input type="text" wire:model="sf.ix.compare_left_label" maxlength="60" placeholder="الصورة الحالية"></label>
+                                            </div>
+                                        @endif
                                         @if ($kind === 'drag_drop')
                                             <label class="cin-field">الأهداف — <span class="cin-ltr">id|الاسم</span><textarea wire:model="sf.ix.targets" rows="3" dir="ltr"></textarea></label>
                                         @endif
@@ -557,6 +564,46 @@
                                         @endif
                                     </div>
                                 @endforeach
+
+                                {{-- PLM-6: صورتا المقارنة (ملفان مستقلان من المكتبة) لمشاهد تفاعل «مقارنة» فقط --}}
+                                @if ($isInteractionType && $kind === 'compare')
+                                    @foreach (['compare_right' => 'صورة المقارنة اليمنى', 'compare_left' => 'صورة المقارنة اليسرى'] as $cKind => $cLabel)
+                                        @php
+                                            $cPickedId = (string) ($sf['media'][$cKind] ?? '');
+                                            $cSavedAsset = $cKind === 'compare_right' ? $model->compareRight : $model->compareLeft;
+                                            $cSavedId = (string) $cSavedAsset?->public_id;
+                                            $cPickedAsset = $d['picked'][$cKind]['model'] ?? null;
+                                            $cOthers = $cPickedAsset ? collect($d['usage'][$cPickedAsset->id] ?? [])->reject(fn ($u) => $u['id'] === $editingScene)->values() : collect();
+                                            $cAssetUrl = $cPickedAsset ? $this->libraryUrl($cPickedAsset) : null;
+                                        @endphp
+                                        <div class="cin-field" data-media-role="{{ $cKind }}">
+                                            <label id="cin-media-{{ $cKind }}-label" for="cin-media-{{ $cKind }}">{{ $cLabel }}</label>
+                                            <x-searchable-select id="cin-media-{{ $cKind }}" label-id="cin-media-{{ $cKind }}-label" wire:model.live="sf.media.{{ $cKind }}" wire:key="ss-media-{{ $cKind }}-{{ $editingScene }}"
+                                                method="searchMedia" :context="['kind' => $cKind]" :value="$cPickedId" :selected="$d['picked'][$cKind]['desc'] ?? null" allow-none :disabled="! $canMedia"
+                                                placeholder="ابحث باسم الملف…" none="— بلا —" remove-label="إزالة الوسيط من المشهد" />
+
+                                            <div class="cin-row">
+                                                @if ($cPickedId === $cSavedId)
+                                                    <span class="cin-badge {{ $cSavedAsset ? ($cSavedAsset->status === 'ready' ? 'is-ok' : 'is-err') : '' }}" data-media-state="saved">{{ $cSavedAsset ? ($cSavedAsset->status === 'ready' ? 'مربوط' : 'الملف المربوط مسحوب من المكتبة') : 'غير مربوط' }}</span>
+                                                @else
+                                                    <span class="cin-badge is-warn" data-media-state="pending">اختيار غير محفوظ — اضغط «حفظ الوسائط»</span>
+                                                @endif
+                                            </div>
+
+                                            @if ($cPickedAsset)
+                                                <div class="cin-asset" data-media-card>
+                                                    @if ($cAssetUrl)<img src="{{ $cAssetUrl }}" alt="معاينة {{ $cPickedAsset->original_name }}" loading="lazy">@endif
+                                                    <div class="cin-asset-meta">
+                                                        <span class="cin-asset-name cin-ltr" dir="ltr">{{ $cPickedAsset->original_name }}</span>
+                                                    </div>
+                                                </div>
+                                                @if ($cOthers->isNotEmpty())
+                                                    <p class="cin-note" data-media-shared>يُستعمل أيضًا في: {{ $cOthers->map(fn ($u) => '«'.$u['title'].'»')->implode('، ') }}.</p>
+                                                @endif
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                @endif
 
                                 @if ($canMedia && in_array($rev->status, ['draft', 'in_review', 'published'], true))
                                     <div class="cin-row">
